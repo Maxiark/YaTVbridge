@@ -1,0 +1,17 @@
+launch_app:
+  name: Запустить приложение на ТВ
+  description: Запускает любое установленное приложение на ТВ Станции по package name.
+  fields:
+    package:
+      name: Package name
+      description: Идентификатор пакета Android (например, org.xbmc.kodi).
+      required: true
+      example: org.xbmc.kodi
+      selector:
+        text:
+    entry_id:
+      name: ID интеграции (опционально)
+      description: Нужен, только если подключено несколько телевизоров.
+      required: false
+      selector:
+        text:

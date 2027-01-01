@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to TVBridge",
+        "description": "Enter the URL of the TVBridge web interface running on your TV.",
+        "data": {
+          "url": "TVBridge Web URL",
+          "name": "Device Name",
+          "token": "API Token (optional)"
+        }
+      },
+      "apps": {
+        "title": "Select TV Commands & Apps",
+        "description": "Home Assistant will create a button entity for each selected app so you can expose it directly to Yandex Smart Home.",
+        "data": {
+          "import_commands": "Import commands from TVBridge web UI (Kodi, pause, volume, etc.)",
+          "selected_apps": "Additional installed TV apps to expose"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to TVBridge. Check IP, port, and that the TV is on.",
+      "invalid_auth": "Invalid API token."
+    },
+    "abort": {
+      "already_configured": "This TV is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure TVBridge Apps",
+        "description": "App list fetched live from TV. Saving will reload button entities automatically.",
+        "data": {
+          "import_commands": "Import commands from TVBridge web UI",
+          "selected_apps": "Additional installed TV apps to expose"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "TV is unreachable — turn on the TV to refresh installed apps."
+    }
+  }
+}
