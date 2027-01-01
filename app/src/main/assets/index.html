@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TVBridge — Панель управления ТВ</title>
+  <style>
+    :root {
+      --bg: #0f131a; --card: #171d27; --border: #283244;
+      --text: #e5ecf6; --muted: #93a3b8; --accent: #4f8cff;
+      --ok: #34d399; --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.45;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    h1 { margin: 0; font-size: 24px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 13px; color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot.warn { background: var(--err); }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 17px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      width: 100%; padding: 9px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0d1118; color: var(--text); font-size: 14px;
+    }
+    button {
+      padding: 9px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: #232c3d; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { border-color: #5b2830; color: var(--err); background: #26161b; }
+    button:hover { filter: brightness(1.1); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; }
+    code { background: #0c1017; padding: 2px 6px; border-radius: 5px; font-size: 13px; color: #93c5fd; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    pre {
+      background: #0b0f16; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; overflow-x: auto; font-size: 13px; color: #cbd5e1; margin: 8px 0 0;
+    }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px; background: #1d2636;
+      border: 1px solid var(--accent); color: #fff; padding: 10px 14px;
+      border-radius: 10px; font-size: 13px; display: none; z-index: 99;
+    }
+    .apps-list { max-height: 240px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
+    .app-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 10px; border-bottom: 1px solid #1f2735; font-size: 13px;
+    }
+    .app-row:last-child { border-bottom: none; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>TVBridge</h1>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="pill"><span class="dot" id="srvDot"></span><span id="srvInfo">Загрузка...</span></div>
+      <div class="pill"><span class="dot" id="ovDot"></span><span id="ovInfo">Проверка прав...</span></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>Команды (эндпоинты для Home Assistant)</h2>
+    <table>
+      <thead>
+        <tr><th>Название</th><th>URL</th><th>Действие</th><th>Управление</th></tr>
+      </thead>
+      <tbody id="cmdBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Добавить / изменить команду</h2>
+    <div class="grid">
+      <div>
+        <label>Путь (slug, латиница)</label>
+        <input id="fSlug" placeholder="например: kodi" />
+      </div>
+      <div>
+        <label>Название</label>
+        <input id="fName" placeholder="Открыть Kodi" />
+      </div>
+      <div>
+        <label>Тип действия</label>
+        <select id="fType" onchange="onTypeChange()">
+          <option value="launch">Запустить приложение (package)</option>
+          <option value="media">Медиа-клавиша (play_pause/next/prev/stop)</option>
+          <option value="volume">Громкость (up/down/mute/set:50)</option>
+          <option value="home">Главный экран (Home)</option>
+          <option value="url">Открыть URL / Intent</option>
+        </select>
+      </div>
+      <div>
+        <label id="fTargetLabel">Package name (можно выбрать ниже)</label>
+        <input id="fTarget" placeholder="org.xbmc.kodi" />
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:8px;">
+      <button class="primary" onclick="saveCommand()">Сохранить команду</button>
+      <button onclick="clearForm()">Очистить</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Установленные приложения на ТВ</h2>
+    <div style="display:flex;gap:8px;">
+      <input id="appFilter" placeholder="Поиск приложения (kodi, jellyfin, youtube, lampa...)" oninput="renderApps()" />
+      <button onclick="loadApps()">Обновить список</button>
+    </div>
+    <div class="apps-list" id="appsList"><div class="app-row muted">Нажмите «Обновить список» или подождите...</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Готовый YAML для Home Assistant (configuration.yaml)</h2>
+    <div class="muted">Скопируйте в <code>configuration.yaml</code> и перезагрузите YAML в HA.</div>
+    <pre id="haYaml"></pre>
+    <div style="margin-top:10px;">
+      <button onclick="copyYaml()">Скопировать YAML</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let state = { ip: location.hostname, port: location.port || 8088, commands: [], apps: [] };
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.display = 'block';
+    clearTimeout(window._tt);
+    window._tt = setTimeout(() => el.style.display = 'none', 2600);
+  }
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, opts);
+    return await r.json();
+  }
+
+  async function loadStatus() {
+    const d = await api('/api/status');
+    state.ip = d.ip || location.hostname;
+    state.port = d.port || location.port || 8088;
+    document.getElementById('srvInfo').textContent = `${state.ip}:${state.port} · аптайм ${d.uptimeSec}с`;
+    const ovDot = document.getElementById('ovDot');
+    const ovInfo = document.getElementById('ovInfo');
+    if (d.overlayGranted) {
+      ovDot.className = 'dot';
+      ovInfo.textContent = 'Поверх окон: OK';
+    } else {
+      ovDot.className = 'dot warn';
+      ovInfo.textContent = 'Поверх окон: НЕТ ПРАВ';
+    }
+  }
+
+  async function loadCommands() {
+    const d = await api('/api/commands');
+    state.commands = d.commands || [];
+    renderCommands();
+    renderYaml();
+  }
+
+  function renderCommands() {
+    const tb = document.getElementById('cmdBody');
+    tb.innerHTML = '';
+    for (const c of state.commands) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${esc(c.name)}</td>
+        <td><code>/run/${esc(c.slug)}</code></td>
+        <td><span class="muted">${esc(c.type)}</span> <code>${esc(c.target || '-')}</code></td>
+        <td class="actions">
+          <button class="primary" onclick="testCmd('${esc(c.slug)}')">Тест</button>
+          <button onclick="editCmd('${esc(c.slug)}')">Изм.</button>
+          <button class="danger" onclick="delCmd('${esc(c.slug)}')">Удалить</button>
+        </td>`;
+      tb.appendChild(tr);
+    }
+  }
+
+  function renderYaml() {
+    const lines = ['rest_command:'];
+    for (const c of state.commands) {
+      const key = 'tv_' + c.slug.replace(/[^a-z0-9_]/g, '_');
+      lines.push(`  ${key}:`);
+      lines.push(`    url: "http://${state.ip}:${state.port}/run/${c.slug}"`);
+    }
+    document.getElementById('haYaml').textContent = lines.join('
+');
+  }
+
+  async function testCmd(slug) {
+    const d = await api('/run/' + encodeURIComponent(slug));
+    toast(d.ok ? ('OK: ' + d.message) : ('Ошибка: ' + (d.error || d.message)));
+  }
+
+  function editCmd(slug) {
+    const c = state.commands.find(x => x.slug === slug);
+    if (!c) return;
+    document.getElementById('fSlug').value = c.slug;
+    document.getElementById('fName').value = c.name;
+    document.getElementById('fType').value = c.type;
+    document.getElementById('fTarget').value = c.target;
+    onTypeChange();
+    window.scrollTo({ top: 300, behavior: 'smooth' });
+  }
+
+  async function delCmd(slug) {
+    if (!confirm('Удалить команду ' + slug + '?')) return;
+    const d = await api('/api/commands/' + encodeURIComponent(slug), { method: 'DELETE' });
+    state.commands = d.commands || [];
+    renderCommands(); renderYaml();
+    toast('Удалено: ' + slug);
+  }
+
+  async function saveCommand() {
+    const payload = {
+      slug: document.getElementById('fSlug').value.trim(),
+      name: document.getElementById('fName').value.trim(),
+      type: document.getElementById('fType').value,
+      target: document.getElementById('fTarget').value.trim()
+    };
+    const d = await api('/api/commands', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!d.ok) { toast('Ошибка: ' + d.error); return; }
+    state.commands = d.commands || [];
+    renderCommands(); renderYaml(); clearForm();
+    toast('Сохранено');
+  }
+
+  function clearForm() {
+    document.getElementById('fSlug').value = '';
+    document.getElementById('fName').value = '';
+    document.getElementById('fTarget').value = '';
+  }
+
+  function onTypeChange() {
+    const t = document.getElementById('fType').value;
+    const lbl = document.getElementById('fTargetLabel');
+    const inp = document.getElementById('fTarget');
+    if (t === 'launch') { lbl.textContent = 'Package name'; inp.placeholder = 'org.xbmc.kodi'; }
+    else if (t === 'media') { lbl.textContent = 'Клавиша'; inp.placeholder = 'play_pause / play / pause / next / prev / stop'; }
+    else if (t === 'volume') { lbl.textContent = 'Действие'; inp.placeholder = 'up / down / mute / set:50'; }
+    else if (t === 'url') { lbl.textContent = 'URL'; inp.placeholder = 'https://...'; }
+    else { lbl.textContent = 'Параметр не нужен'; inp.placeholder = ''; }
+  }
+
+  async function loadApps() {
+    const d = await api('/api/apps');
+    state.apps = d.apps || [];
+    renderApps();
+  }
+
+  function renderApps() {
+    const q = document.getElementById('appFilter').value.trim().toLowerCase();
+    const box = document.getElementById('appsList');
+    const filtered = state.apps.filter(a => !q || a.name.toLowerCase().includes(q) || a.package.toLowerCase().includes(q));
+    if (!filtered.length) { box.innerHTML = '<div class="app-row muted">Ничего не найдено</div>'; return; }
+    box.innerHTML = '';
+    for (const a of filtered.slice(0, 120)) {
+      const row = document.createElement('div');
+      row.className = 'app-row';
+      row.innerHTML = `
+        <div><strong>${esc(a.name)}</strong> <span class="muted">(${esc(a.package)})</span></div>
+        <div class="actions">
+          <button onclick="pickApp('${esc(a.name)}','${esc(a.package)}')">В форму</button>
+          <button onclick="quickLaunch('${esc(a.package)}')">Открыть</button>
+        </div>`;
+      box.appendChild(row);
+    }
+  }
+
+  function pickApp(name, pkg) {
+    document.getElementById('fType').value = 'launch';
+    document.getElementById('fName').value = 'Открыть ' + name;
+    document.getElementById('fSlug').value = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'app';
+    document.getElementById('fTarget').value = pkg;
+    onTypeChange();
+    toast('Подставлено в форму: ' + pkg);
+  }
+
+  async function quickLaunch(pkg) {
+    const d = await api('/launch?pkg=' + encodeURIComponent(pkg));
+    toast(d.ok ? d.message : ('Ошибка: ' + d.message));
+  }
+
+  function copyYaml() {
+    navigator.clipboard.writeText(document.getElementById('haYaml').textContent);
+    toast('YAML скопирован');
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  (async () => {
+    await loadStatus();
+    await loadCommands();
+    await loadApps();
+  })();
+</script>
+</body>
+</html>
