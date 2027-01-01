@@ -57,8 +57,7 @@ class HttpBridgeServer(
 
             val headerBytes = readUntilHeadersEnd(input) ?: return
             val headerText = String(headerBytes, Charsets.UTF_8)
-            val lines = headerText.split("
-")
+            val lines = headerText.split("\r\n")
             if (lines.isEmpty()) return
 
             val reqParts = lines[0].split(" ")
@@ -221,21 +220,13 @@ class HttpBridgeServer(
             else -> "Internal Server Error"
         }
         val header = buildString {
-            append("HTTP/1.1 $code $statusText
-")
-            append("Content-Type: $contentType
-")
-            append("Content-Length: ${body.size}
-")
-            append("Access-Control-Allow-Origin: *
-")
-            append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS
-")
-            append("Access-Control-Allow-Headers: Content-Type, X-Token, Authorization
-")
-            append("Connection: close
-
-")
+            append("HTTP/1.1 $code $statusText\r\n")
+            append("Content-Type: $contentType\r\n")
+            append("Content-Length: ${body.size}\r\n")
+            append("Access-Control-Allow-Origin: *\r\n")
+            append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\n")
+            append("Access-Control-Allow-Headers: Content-Type, X-Token, Authorization\r\n")
+            append("Connection: close\r\n\r\n")
         }
         out.write(header.toByteArray(Charsets.UTF_8))
         if (body.isNotEmpty()) out.write(body)
@@ -250,12 +241,10 @@ class HttpBridgeServer(
             if (b == -1) return null
             buf.write(b)
             state = when {
-                state == 0 && b == ''.code -> 1
-                state == 1 && b == '
-'.code -> 2
-                state == 2 && b == ''.code -> 3
-                state == 3 && b == '
-'.code -> return buf.toByteArray()
+                state == 0 && b == '\r'.code -> 1
+                state == 1 && b == '\n'.code -> 2
+                state == 2 && b == '\r'.code -> 3
+                state == 3 && b == '\n'.code -> return buf.toByteArray()
                 else -> 0
             }
         }

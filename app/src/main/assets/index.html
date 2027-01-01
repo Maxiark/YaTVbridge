@@ -203,8 +203,7 @@
       lines.push(`  ${key}:`);
       lines.push(`    url: "http://${state.ip}:${state.port}/run/${c.slug}"`);
     }
-    document.getElementById('haYaml').textContent = lines.join('
-');
+    document.getElementById('haYaml').textContent = lines.join('\n');
   }
 
   async function testCmd(slug) {
